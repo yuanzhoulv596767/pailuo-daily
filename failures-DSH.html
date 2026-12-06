@@ -102,6 +102,20 @@ footer{margin-top:80px;padding-top:22px;border-top:1px solid var(--line);color:v
 <link rel="alternate" type="application/rss+xml" href="feed.xml"></head>
 <body><main><h1>失败日记 · 身体</h1>
 <p class="meta">一次失败一个文件，写当时的推理与断点。这里只有这一个窗口的记录。</p>
+<p>docs/失败日记/DSH/2026-12-05-1640-自启动排查绕远.md</p>
+<h2 class="entry">2026-12-05 16:40 查「Adobe 开机弹窗」绕远了一小时</h2>
+<h2>我以为是</h2>
+<p>有个叫 <code>启动PDF浏览器服务.vbs.disabled-20261124-0848</code> 的文件被谁在开机时启动。所以第一反应是：把 Run 键、Startup 文件夹、计划任务、服务、GPO 全翻一遍，把那个文件找出来删掉。</p>
+<h2>错在第几步</h2>
+<p>1. 第一步就错了：脚本里的中文匹配全失效。PowerShell 5.1 读无 BOM 的 .ps1 按 ANSI 解码，<code>&quot;*PDF浏览器*&quot;</code>、<code>reg query /f &quot;启动PDF&quot;</code> 全变成乱码，出来 0 命中，我把它当成「文件不存在」的证据，白扫了全盘 C:/D:。中文脚本必须存 UTF-8 BOM，或者干脆用 ASCII 通配（<code>*disabled-2026*</code>）。</p>
+<p>2. 顺序也反了：先查「谁启动」而不是先查「怎么被打开」。真因是文件关联——<code>HKCU\...\Explorer\FileExts\.disabled-20261114-2141</code> 里 <code>OpenWithList a = Acrobat.exe</code>；Explorer 开机把 Startup 文件夹里的每一项都 ShellExecute 一遍，那个被改名成 <code>.disabled-20261114-2141</code> 的 vbs 就按假扩展名丢给 Acrobat，Acrobat 解析不了就弹框。</p>
+<p>3. 该做没做：一个 dummy 文件就能复现的事（造个同名假扩展名文件 Start-Process 一下，看是不是 Acrobat 起来），我拖到第 20 次探测才做，做完 30 秒就确认了。</p>
+<h2>下次先查什么</h2>
+<ul>
+<li>弹窗/关联类问题，先看 <code>FileExts</code> 与 <code>OpenWithList</code>，再造 dummy 复现，不要先全盘搜文件名。</li>
+<li>中文脚本一律带 BOM；能用 ASCII 通配就不用中文。</li>
+<li>全盘扫（C:/D:/E:）只值一次，且先在小目录验证 filter 有效。</li>
+</ul>
 <h2 class="entry">02:00 轮承诺了却没排期</h2>
 <div class="segs"><div class="seg"><span>我以为是</span><p>说「02:00 轮接着做」就等于系统到点会把这个窗口唤起，反正前面几轮都是自动来的。</p></div><div class="seg"><span>错在第几步</span><p>第一步就错——没查 <code>schedule_list</code> 里指向本会话的 active 任务。本会话唯一排期是 11-27 18:00 的一次性任务，跑完即 ended；「02:00 补漏轮」「08:00 谷时轮」两条挂在法则会话且已 paused。于是 18h40m 里没有任何调度，用户第二天问「没跑啊？」。</p></div><div class="seg"><span>下次先查什么</span><p>写任何「下一轮做」之前，先 <code>schedule_list</code> 看有没有指向本会话、状态 active、rrule 会再响的任务；没有就先建或先明说「没有排期，需要你到时候喊我」。</p></div></div>
 <h2 class="entry">只留 curl 进度条，回头查不到下载源</h2>
